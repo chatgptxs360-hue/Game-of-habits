@@ -1,0 +1,103 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user progress, assets, and customization.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "lumines": { "type": "integer" },
+        "shields": { "type": "integer" },
+        "avatar": {
+          "type": "object",
+          "properties": {
+            "level": { "type": "integer" },
+            "exp": { "type": "integer" },
+            "nextLevelExp": { "type": "integer" },
+            "stats": {
+              "type": "object",
+              "properties": {
+                "strength": { "type": "integer" },
+                "intelligence": { "type": "integer" },
+                "wisdom": { "type": "integer" },
+                "charisma": { "type": "integer" }
+              }
+            }
+          }
+        },
+        "island": {
+          "type": "object",
+          "properties": {
+            "bloomLevel": { "type": "integer" },
+            "weather": { "type": "string" },
+            "unlockedElements": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "skillTree": { "type": "object" },
+        "lastLogin": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "lumines", "shields", "avatar", "island"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "A habit or task tracked by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "type": { "type": "string", "enum": ["health", "productivity", "mindfulness", "social"] },
+        "frequency": { "type": "string", "enum": ["daily", "weekly"] },
+        "goal": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "unit": { "type": "string" },
+        "streak": { "type": "integer" },
+        "lastCompleted": { "type": "string", "format": "date-time" },
+        "icon": { "type": "string" }
+      },
+      "required": ["userId", "name", "type", "goal", "currentValue", "unit", "streak"]
+    },
+    "WorldBoss": {
+      "title": "World Boss",
+      "description": "Global challenge shared by all users.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "targetValue": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "type": { "type": "string" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ActivityLog": {
+      "title": "Activity Log",
+      "description": "Public feed item for user actions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "action": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Private user profiles."
+    },
+    "/habits/{habitId}": {
+      "schema": "Habit",
+      "description": "User specific habits."
+    },
+    "/global/worldBoss": {
+      "schema": "WorldBoss",
+      "description": "Global boss state."
+    },
+    "/activity": {
+      "schema": "ActivityLog",
+      "description": "Public activity feed."
+    }
+  }
+}

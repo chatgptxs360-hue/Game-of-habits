@@ -1,0 +1,100 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitive Definitions
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Phase 4: Entity Validations
+    
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'lumines', 'shields', 'avatar', 'island']) &&
+             data.keys().size() == 5 &&
+             data.displayName is string && data.displayName.size() <= 50 &&
+             data.lumines is int && data.lumines >= 0 &&
+             data.shields is int && data.shields >= 0 &&
+             data.avatar is map &&
+             data.island is map;
+    }
+
+    function isValidHabit(data) {
+      return data.keys().hasAll(['userId', 'name', 'type', 'goal', 'currentValue', 'unit', 'streak']) &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() <= 100 &&
+             data.type in ['health', 'productivity', 'mindfulness', 'social'] &&
+             data.goal is number && data.goal > 0 &&
+             data.currentValue is number && data.currentValue >= 0 &&
+             data.unit is string && data.unit.size() <= 20 &&
+             data.streak is int && data.streak >= 0;
+    }
+
+    // Rules
+    
+    match /users/{userId} {
+      allow get: if isSignedIn(); // Public profile view
+      allow list: if false; // No blanket listing of users
+      
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) && (
+        // Action: Complete Task (Update resources and progress)
+        incoming().diff(existing()).affectedKeys().hasOnly(['lumines', 'avatar', 'island']) ||
+        // Action: Generic Edit
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName'])
+      );
+    }
+
+    match /habits/{habitId} {
+      allow read: if isSignedIn() && existing().userId == request.auth.uid;
+      
+      allow create: if isSignedIn() && isValidId(habitId) && isValidHabit(incoming());
+      allow update: if isSignedIn() && existing().userId == request.auth.uid && isValidHabit(incoming()) && (
+        // Action: Log Progress
+        incoming().diff(existing()).affectedKeys().hasOnly(['currentValue', 'streak', 'lastCompleted']) ||
+        // Action: Edit Definition
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'goal', 'unit', 'icon'])
+      );
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /global/worldBoss {
+      allow read: if isSignedIn();
+      allow update: if isSignedIn() && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['currentValue']) &&
+                    incoming().currentValue >= existing().currentValue &&
+                    incoming().currentValue <= existing().targetValue;
+    }
+
+    match /activity/{activityId} {
+      allow list: if isSignedIn();
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() && 
+                    incoming().userId == request.auth.uid &&
+                    incoming().keys().hasAll(['userId', 'userName', 'action', 'timestamp']) &&
+                    incoming().timestamp == request.time;
+    }
+  }
+}
